@@ -1,0 +1,47 @@
+name: Build patched DaeStudio Docker image
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-amd64:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout fix branch
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: fix/validate-temp-file-mode
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff
+        with:
+          go-version: "1.27.4"
+
+      - name: Test and build panel
+        run: |
+          go test ./...
+          VERSION=v2.0.4-fix
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath \
+            -ldflags="-s -w -X daed-next/internal/daemon.PanelVersion=${VERSION} -X daed-next/internal/daemon.DefaultUpdateRepo=ztesfyfi/DaeStudio" \
+            -o dist/daed-next-linux-amd64 ./cmd/daed-next
+
+      - name: Download and verify official dae runtime
+        run: python3 scripts/prepare_runtime.py
+
+      - name: Build Docker image and smoke test
+        run: |
+          docker build --build-arg PANEL_ARCH=amd64 -t daestudio:fix-validate-0600 .
+          docker run --rm --entrypoint /usr/bin/daed-next daestudio:fix-validate-0600 -version
+          docker run --rm --entrypoint /usr/bin/dae daestudio:fix-validate-0600 --version
+          docker save daestudio:fix-validate-0600 | gzip -1 > daestudio-fix-validate-0600-amd64.tar.gz
+
+      - name: Upload image archive
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: daestudio-fix-validate-0600-amd64
+          path: daestudio-fix-validate-0600-amd64.tar.gz
+          retention-days: 14
