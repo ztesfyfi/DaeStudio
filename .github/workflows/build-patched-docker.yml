@@ -5,6 +5,7 @@ on:
 
 permissions:
   contents: read
+  packages: write
 
 jobs:
   build-amd64:
@@ -37,7 +38,18 @@ jobs:
           docker build --build-arg PANEL_ARCH=amd64 -t daestudio:fix-validate-0600 .
           docker run --rm --entrypoint /usr/bin/daed-next daestudio:fix-validate-0600 -version
           docker run --rm --entrypoint /usr/bin/dae daestudio:fix-validate-0600 --version
-          docker save daestudio:fix-validate-0600 | gzip -1 > daestudio-fix-validate-0600-amd64.tar.gz
+
+      - name: Login to GitHub Container Registry
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      - name: Push full Docker image
+        run: |
+          IMAGE=ghcr.io/ztesfyfi/daestudio:fix-validate-0600
+          docker tag daestudio:fix-validate-0600 "${IMAGE}"
+          docker push "${IMAGE}"
+
+      - name: Export image archive as fallback
+        run: docker save ghcr.io/ztesfyfi/daestudio:fix-validate-0600 | gzip -1 > daestudio-fix-validate-0600-amd64.tar.gz
 
       - name: Upload image archive
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
