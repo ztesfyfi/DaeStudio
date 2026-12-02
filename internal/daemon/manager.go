@@ -381,6 +381,12 @@ func (m *Manager) stageConfig(cfg string) (string, error) {
 	if e != nil {
 		return "", e
 	}
+	// Explicitly restrict permissions before dae validates this temporary config.
+	if e = file.Chmod(0600); e != nil {
+		file.Close()
+		os.Remove(file.Name())
+		return "", e
+	}
 	if _, e = file.WriteString(cfg); e == nil {
 		e = file.Sync()
 	}
